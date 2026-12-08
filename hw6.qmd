@@ -1,0 +1,426 @@
+---
+title: "STATS 506 - Homework 6"
+author: "Vasantha Eswar"
+date: "12/3/2026"
+format: typst
+---
+  
+[GitHub Repository]
+https://github.com/bananajoemama/STATS506
+
+# Problem 1
+
+## Part A
+
+```{r}
+library(Rcpp)
+
+cppFunction('
+double C_skewness(NumericVector x) {
+  int n = x.size();
+  
+  // 1. Compute the sample mean
+  double sum = 0.0;
+  for (int i = 0; i < n; ++i) {
+    sum += x[i];
+  }
+  double mean = sum / n;
+  
+  // 2. Compute second and third central moments
+  double m2_sum = 0.0;
+  double m3_sum = 0.0;
+  for (int i = 0; i < n; ++i) {
+    double diff = x[i] - mean;
+    double diff2 = diff * diff;
+    m2_sum += diff2;
+    m3_sum += diff2 * diff;
+  }
+  
+  double m2 = m2_sum / n;
+  double m3 = m3_sum / n;
+  
+  return m3 / std::pow(m2, 1.5);
+}
+')
+```
+## Part B
+
+```{r}
+R_skewness <- function(x) {
+  n <- length(x)
+  x_bar <- mean(x)
+  diffs <- x - x_bar
+  m2 <- sum(diffs^2) / n
+  m3 <- sum(diffs^3) / n
+  m3 / (m2^(3 / 2))
+}
+```
+
+## Part C
+
+```{r}
+set.seed(506)
+x_test <- rnorm(1000)
+
+c_res <- C_skewness(x_test)
+r_res <- R_skewness(x_test)
+
+c_res
+# [1] 0.04457794
+
+all.equal(c_res, r_res)
+# [1] TRUE
+```
+## Part D
+
+```{r}
+library(bench)
+
+set.seed(506)
+
+bm <- bench::press(
+  n = c(1e3, 1e5, 1e6),
+  {
+    x <- rnorm(n)
+    bench::mark(
+      C_skewness = C_skewness(x),
+      R_skewness = R_skewness(x),
+      relative = TRUE
+    )
+  }
+)
+
+print(bm[, c("expression", "n", "min", "median", "itr/sec", "mem_alloc")])
+```
+
+## Part E
+
+Yes, using Rcpp noticeably improves computational performance here, running roughly 17 to 41 times faster than the base R version while allocating virtually zero memory (0 B, which shows up as NaN/Inf in relative comparisons). In R_skewness(), evaluating expressions like x - x_bar, diffs^2, and diffs^3 forces R to create several separate temporary vectors in memory and pass over the data multiple times. By contrast, C_skewness() handles the squared and cubed deviations together inside a single loop using simple scalar variables, which avoids all of that extra memory allocation.
+
+This performance gap also grows substantially as the vector gets longer. When $n = 10^3$, the vectors are small enough that R's overhead and memory allocations don't cost as much, giving about a 17x speedup. Once $n$ increases to $10^5$ and $10^6$, however, allocating and cleaning up those large intermediate vectors slows base R down considerably, widening the C++ advantage to roughly 32x and then 41x.
+
+
+# Problem 2
+
+## Wald Class
+```{r write-waldCI, echo=FALSE}
+writeLines('
+setClass(
+  "waldCI",
+  slots = c(
+    mean = "numeric",
+    sterr = "numeric",
+    level = "numeric",
+    lb = "numeric",
+    ub = "numeric"
+  )
+)
+
+setValidity("waldCI", function(object) {
+  if (length(object@mean) != 1 || is.na(object@mean)) {
+    return("mean must be a single non-NA numeric value.")
+  }
+  if (length(object@sterr) != 1 || is.na(object@sterr) || object@sterr <= 0) {
+    return("sterr must be a single positive numeric value.")
+  }
+  if (length(object@level) != 1 || is.na(object@level) || object@level <= 0 || object@level >= 1) {
+    return("level must be strictly between 0 and 1.")
+  }
+  TRUE
+})
+
+makeWaldCI <- function(mean = NULL, sterr = NULL, lb = NULL, ub = NULL, level = 0.95) {
+  z <- qnorm(1 - (1 - level) / 2)
+  if (!is.null(mean) && !is.null(sterr)) {
+    lb <- mean - z * sterr
+    ub <- mean + z * sterr
+  } else if (!is.null(lb) && !is.null(ub)) {
+    mean <- (lb + ub) / 2
+    sterr <- (ub - lb) / (2 * z)
+  } else {
+    stop("Provide either (mean, sterr) or (lb, ub).")
+  }
+  new("waldCI", mean = mean, sterr = sterr, level = level, lb = lb, ub = ub)
+}
+
+setMethod("show", "waldCI", function(object) {
+  cat(sprintf("%.1f%% Wald CI: (%.4f, %.4f)\\n",
+              object@level * 100, object@lb, object@ub))
+})
+
+setGeneric("lb", function(object) standardGeneric("lb"))
+setGeneric("ub", function(object) standardGeneric("ub"))
+setGeneric("mean", function(x, ...) standardGeneric("mean"))
+setGeneric("sterr", function(object) standardGeneric("sterr"))
+setGeneric("level", function(object) standardGeneric("level"))
+
+setMethod("lb", "waldCI", function(object) object@lb)
+setMethod("ub", "waldCI", function(object) object@ub)
+setMethod("mean", "waldCI", function(x, ...) x@mean)
+setMethod("sterr", "waldCI", function(object) object@sterr)
+setMethod("level", "waldCI", function(object) object@level)
+', "waldCI.R")
+```
+
+
+
+## Part A
+
+```{r}
+library(parallel)
+source("waldCI.R")
+
+# child S4 class inheriting from waldCI
+setClass(
+  "bootstrapWaldCI",
+  contains = "waldCI",
+  slots = c(
+    data = "ANY",
+    fun = "function",
+    reps = "numeric",
+    compute = "character"
+  )
+)
+
+setValidity("bootstrapWaldCI", function(object) {
+  if (length(object@reps) != 1 || is.na(object@reps) || object@reps < 2) {
+    return("reps must be an integer >= 2.")
+  }
+  if (!(object@compute %in% c("serial", "parallel"))) {
+    return("compute must be either 'serial' or 'parallel'.")
+  }
+  TRUE
+})
+
+# helper function to execute the bootstrap and return mean & sterr
+.runBootstrap <- function(fun, data, reps, compute) {
+  n <- if (is.data.frame(data) || is.matrix(data)) nrow(data) else length(data)
+  
+  boot_once <- function(i) {
+    idx <- sample.int(n, size = n, replace = TRUE)
+    boot_sample <- if (is.data.frame(data) || is.matrix(data)) data[idx, , drop = FALSE] else data[idx]
+    fun(boot_sample)
+  }
+  
+  if (compute == "serial") {
+    boot_stats <- vapply(seq_len(reps), boot_once, numeric(1))
+  } else {
+    n_cores <- max(1L, detectCores() - 1L)
+    cl <- makeCluster(n_cores)
+    on.exit(stopCluster(cl), add = TRUE)
+    clusterExport(cl, varlist = c("fun", "data", "n"), envir = environment())
+    boot_stats <- parSapply(cl, seq_len(reps), boot_once)
+  }
+  
+  c(mean = mean(boot_stats), sterr = sd(boot_stats))
+}
+
+# constructor
+makeBootstrapCI <- function(fun, data, reps = 100, level = 0.95, compute = "serial") {
+  compute <- match.arg(compute, c("serial", "parallel"))
+  est <- .runBootstrap(fun, data, reps, compute)
+  z <- qnorm(1 - (1 - level) / 2)
+  
+  new(
+    "bootstrapWaldCI",
+    mean = unname(est["mean"]),
+    sterr = unname(est["sterr"]),
+    level = level,
+    lb = unname(est["mean"] - z * est["sterr"]),
+    ub = unname(est["mean"] + z * est["sterr"]),
+    data = data,
+    fun = fun,
+    reps = reps,
+    compute = compute
+  )
+}
+
+# generic & method for rebootstrap()
+setGeneric("rebootstrap", function(object) standardGeneric("rebootstrap"))
+
+setMethod("rebootstrap", "bootstrapWaldCI", function(object) {
+  est <- .runBootstrap(object@fun, object@data, object@reps, object@compute)
+  z <- qnorm(1 - (1 - object@level) / 2)
+  
+  object@mean <- unname(est["mean"])
+  object@sterr <- unname(est["sterr"])
+  object@lb <- unname(est["mean"] - z * est["sterr"])
+  object@ub <- unname(est["mean"] + z * est["sterr"])
+  validObject(object)
+  object
+})
+```
+
+## Part B
+```{r}
+library(ggplot2)
+
+set.seed(506)
+ci1 <- makeBootstrapCI(function(x) mean(x$y),
+                       ggplot2::diamonds,
+                       reps = 1000)
+ci1
+rebootstrap(ci1)
+
+# oerformance comparison
+t_serial_1 <- system.time({
+  makeBootstrapCI(function(x) mean(x$y), ggplot2::diamonds, reps = 1000, compute = "serial")
+})
+
+t_parallel_1 <- system.time({
+  makeBootstrapCI(function(x) mean(x$y), ggplot2::diamonds, reps = 1000, compute = "parallel")
+})
+
+rbind(serial = t_serial_1, parallel = t_parallel_1)
+```
+For ggplot2::diamonds, I think the serial version actually runs way faster than the parallel one. Even though the dataset has over 50,000 rows, taking a sample mean takes almost no time at all per bootstrap replicate. On Windows, spinning up background worker processes and copying the whole diamonds dataset over to each worker adds a lot of overhead, which completely outweighs any time saved by splitting up such a quick calculation.
+
+## Part C
+```{r}
+dispCoef <- function(data) {
+  fit <- lm(mpg ~ cyl + disp + wt, data = data)
+  unname(coef(fit)["disp"])
+}
+
+set.seed(506)
+ci2 <- makeBootstrapCI(dispCoef,
+                       mtcars,
+                       reps = 1000)
+ci2
+rebootstrap(ci2)
+
+# Performance comparison: serial vs. parallel
+t_serial_2 <- system.time({
+  makeBootstrapCI(dispCoef, mtcars, reps = 1000, compute = "serial")
+})
+
+t_parallel_2 <- system.time({
+  makeBootstrapCI(dispCoef, mtcars, reps = 1000, compute = "parallel")
+})
+
+rbind(serial = t_serial_2, parallel = t_parallel_2)
+```
+Even though fitting a linear model with lm() is more involved than just computing a mean, mtcars only has 32 rows, so running 1,000 regressions in serial still finishes in under a second. Because starting a parallel cluster carries a fixed setup cost of around half to one second on Windows, serial execution ends up being faster (or at best roughly tied) at 1,000 replicates. Maybe we would likely only see a real speedup from parallelizing here if reps were much larger or if each replicate had to fit a much heavier model.
+
+
+# Problem 3
+
+## Part A
+
+```{r}
+library(lme4)
+library(ggplot2)
+
+source("ps06q3.R")
+
+countries <- levels(df$country)
+models_a <- vector("list", length(countries))
+names(models_a) <- countries
+times_a <- vector("list", length(countries))
+names(times_a) <- countries
+
+for (ctry in countries) {
+  sub_df <- df[df$country == ctry, c("completed_course", "prior_gpa",
+                                     "forum_posts", "quiz_attempts", "device_type")]
+  
+  # standardize predictors within each country
+  sub_df$prior_gpa <- as.numeric(scale(sub_df$prior_gpa))
+  sub_df$forum_posts <- as.numeric(scale(sub_df$forum_posts))
+  sub_df$quiz_attempts <- as.numeric(scale(sub_df$quiz_attempts))
+  
+  times_a[[ctry]] <- system.time({
+    models_a[[ctry]] <- glmer(
+      completed_course ~ prior_gpa + forum_posts + quiz_attempts + (1 | device_type),
+      data = sub_df,
+      family = binomial()
+    )
+  })
+}
+
+# report running times for all 6 models
+time_table_a <- do.call(rbind, lapply(times_a, function(t) round(t[1:3], 3)))
+print(time_table_a)
+
+# extract forum_posts coefficients and 95% Wald CIs for visualization
+coef_df <- do.call(rbind, lapply(countries, function(ctry) {
+  m <- models_a[[ctry]]
+  est <- fixef(m)["forum_posts"]
+  se <- sqrt(diag(vcov(m)))["forum_posts"]
+  data.frame(
+    country = ctry,
+    estimate = est,
+    lower = est - 1.96 * se,
+    upper = est + 1.96 * se,
+    row.names = NULL
+  )
+}))
+
+print(coef_df)
+
+ggplot(coef_df, aes(x = reorder(country, estimate), y = estimate)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = lower, ymax = upper), width = 0.2) +
+  coord_flip() +
+  labs(
+    title = "Estimated Effect of Standardized Forum Posts on Course Completion",
+    subtitle = "Mixed-effects logistic regression by country (with 95% Wald CIs)",
+    x = "Country",
+    y = "Log-Odds Estimate (forum_posts)"
+  ) +
+  theme_minimal()
+```
+## Part B
+
+```{r}
+library(parallel)
+
+total_time_b <- system.time({
+  # pre-subset only needed columns and split once by country
+  cols_needed <- c("completed_course", "prior_gpa", "forum_posts", "quiz_attempts", "device_type")
+  country_splits <- split(df[, cols_needed], df$country)
+  
+  # set up PSOCK cluster (works on Windows, macOS, and Linux)
+  n_workers <- min(length(country_splits), max(1L, detectCores() - 1L))
+  cl <- makeCluster(n_workers)
+  on.exit(stopCluster(cl), add = TRUE)
+  
+  clusterEvalQ(cl, library(lme4))
+  
+  fit_country <- function(sub_df) {
+    sub_df$prior_gpa <- (sub_df$prior_gpa - mean(sub_df$prior_gpa)) / sd(sub_df$prior_gpa)
+    sub_df$forum_posts <- (sub_df$forum_posts - mean(sub_df$forum_posts)) / sd(sub_df$forum_posts)
+    sub_df$quiz_attempts <- (sub_df$quiz_attempts - mean(sub_df$quiz_attempts)) / sd(sub_df$quiz_attempts)
+    
+    fit <- glmer(
+      completed_course ~ prior_gpa + forum_posts + quiz_attempts + (1 | device_type),
+      data = sub_df,
+      family = binomial(),
+      nAGQ = 0
+    )
+    fixef(fit)
+  }
+  
+  # order splits largest-first so long jobs (Other, US) start immediately
+  country_splits <- country_splits[order(vapply(country_splits, nrow, integer(1)), decreasing = TRUE)]
+  
+  coefs_b_list <- parLapplyLB(cl, country_splits, fit_country)
+  coefs_b_mat <- do.call(rbind, coefs_b_list)[names(models_a), ]
+})
+
+print(round(total_time_b[1:3], 3))
+
+# compare fixed-effect estimates between Part a and Part b
+coefs_a_mat <- do.call(rbind, lapply(models_a, fixef))
+
+cat("\nPart a fixed effects:\n")
+print(round(coefs_a_mat, 5))
+
+cat("\nPart b fixed effects:\n")
+print(round(coefs_b_mat, 5))
+
+cat("\nMaximum absolute difference:\n")
+print(max(abs(coefs_a_mat - coefs_b_mat)))
+
+all.equal(coefs_a_mat, coefs_b_mat, tolerance = 1e-3)
+```
+
