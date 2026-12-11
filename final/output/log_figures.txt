@@ -1,0 +1,71 @@
+# A tibble: 4 × 8
+  Institution        `Gap 2014-18`       `Gap 2021-22`       
+  <chr>              <chr>               <chr>               
+1 Science            -13.5 [-17.5, -9.5] -32.2 [-36.1, -28.4]
+2 Medicine           -0.9 [-4.5, 2.7]    -12.5 [-17.5, -7.4] 
+3 Major companies    11.5 [8.1, 14.9]    8.4 [4.6, 12.3]     
+4 Organized religion 10.3 [7.1, 13.4]    11.8 [8.0, 15.5]    
+  `Gap 2024`           `Δ 2021-22 vs pre` `Δ 2024 vs pre` `Δ 2024 vs 2021-22`
+  <chr>                <chr>              <chr>           <chr>              
+1 -28.2 [-35.0, -21.4] -18.7***           -14.7***        4.0                
+2 -13.9 [-19.7, -8.1]  -11.6***           -13.0***        -1.4               
+3 3.0 [-2.6, 8.5]      -3.0               -8.5*           -5.5               
+4 12.5 [6.3, 18.7]     1.5                2.2             0.7                
+      n
+  <int>
+1 11174
+2 11392
+3 11280
+4 11221
+# A tibble: 4 × 7
+  Institution        `No BA Acute - Pre` `No BA Post - Pre` `BA+ Acute - Pre`
+  <chr>              <chr>               <chr>              <chr>            
+1 Science            -18.4 (3.6)***      -14.4 (4.9)**      -19.3 (4.7)***   
+2 Medicine           -10.3 (3.7)**       -8.2 (4.6)         -14.6 (4.9)**    
+3 Major companies    -3.7 (3.2)          -6.1 (4.0)         -1.6 (4.2)       
+4 Organized religion 0.4 (2.9)           3.0 (4.4)          4.1 (4.2)        
+  `BA+ Post - Pre` `BA+ minus No BA: Acute - Pre` `BA+ minus No BA: Post - Pre`
+  <chr>            <chr>                          <chr>                        
+1 -14.1 (6.6)*     -0.9 (6.2)                     0.3 (8.1)                    
+2 -22.4 (5.1)***   -4.3 (5.8)                     -14.2 (6.9)*                 
+3 -14.6 (5.3)**    2.1 (5.2)                      -8.5 (6.2)                   
+4 -0.1 (4.7)       3.6 (5.1)                      -3.1 (6.0)                   
+# A tibble: 4 × 6
+  Institution        `No BA: Acute - Pre` `BA+: Acute - Pre` `No BA: Post - Pre`
+  <chr>              <chr>                <chr>              <chr>              
+1 Science            -0.88 (0.15)***      -0.88 (0.20)***    -0.74 (0.21)***    
+2 Medicine           -0.48 (0.15)**       -0.62 (0.20)**     -0.48 (0.20)*      
+3 Major companies    -0.28 (0.16)         -0.08 (0.22)       -0.42 (0.17)*      
+4 Organized religion 0.18 (0.15)          0.33 (0.19)        0.00 (0.21)        
+  `BA+: Post - Pre` `Wald p (period × party)`
+  <chr>             <chr>                    
+1 -0.59 (0.27)*     3.2e-10                  
+2 -1.04 (0.20)***   6.4e-08                  
+3 -0.68 (0.25)**    1.7e-02                  
+4 0.36 (0.22)       2.4e-01                  
+# A tibble: 16 × 5
+   Specification   Institution        `Δ 2021-22 vs pre` `Δ 2024 vs pre`     n
+   <chr>           <chr>              <chr>              <chr>           <int>
+ 1 Main            Science            -18.7 (2.8)***     -14.7 (4.0)***  11174
+ 2 Main            Medicine           -11.6 (3.1)***     -13.0 (3.5)***  11392
+ 3 Main            Major companies    -3.0 (2.6)         -8.5 (3.3)*     11280
+ 4 Main            Organized religion 1.5 (2.4)          2.2 (3.5)       11221
+ 5 No mode control Science            -18.8 (2.8)***     -14.7 (4.0)***  11174
+ 6 No mode control Medicine           -11.4 (3.1)***     -13.2 (3.5)***  11392
+ 7 No mode control Major companies    -3.0 (2.6)         -8.4 (3.3)*     11280
+ 8 No mode control Organized religion 1.8 (2.5)          2.0 (3.5)       11221
+ 9 In-person only  Science            -13.0 (4.8)**      -1.5 (6.7)       5860
+10 In-person only  Medicine           -18.2 (6.9)**      -4.0 (5.9)       6060
+11 In-person only  Major companies    -12.0 (4.8)*       -6.7 (5.3)       5958
+12 In-person only  Organized religion 1.1 (5.6)          7.0 (5.5)        5921
+13 Strict party ID Science            -18.8 (3.4)***     -13.9 (4.4)**   11174
+14 Strict party ID Medicine           -10.9 (3.6)**      -15.2 (4.1)***  11392
+15 Strict party ID Major companies    -5.7 (2.9)         -9.8 (4.0)*     11280
+16 Strict party ID Organized religion -1.6 (2.7)         2.5 (3.7)       11221
+# A tibble: 4 × 3
+  Institution        `Acute (2021-22)` `Post (2024)`
+  <chr>              <chr>             <chr>        
+1 Science            -35.2 (2.4)       -33.8 (3.5)  
+2 Medicine           -13.4 (2.5)       -21.4 (3.8)  
+3 Major companies    11.5 (2.3)        1.1 (3.5)    
+4 Organized religion 12.1 (2.0)        12.8 (3.9)   

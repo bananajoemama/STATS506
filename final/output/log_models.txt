@@ -1,0 +1,30 @@
+Main - Science n = 11174 
+Main - Medicine n = 11392 
+Main - Major companies n = 11280 
+Main - Organized religion n = 11221 
+No mode control - Science n = 11174 
+No mode control - Medicine n = 11392 
+No mode control - Major companies n = 11280 
+No mode control - Organized religion n = 11221 
+In-person interviews only - Science n = 5860 
+In-person interviews only - Medicine n = 6060 
+In-person interviews only - Major companies n = 5958 
+In-person interviews only - Organized religion n = 5921 
+Strict party ID (leaners = Ind.) - Science n = 11174 
+Strict party ID (leaners = Ind.) - Medicine n = 11392 
+Strict party ID (leaners = Ind.) - Major companies n = 11280 
+Strict party ID (leaners = Ind.) - Organized religion n = 11221 
+Warning messages:
+1: In data.frame(inst = inst[v], as.data.frame(g)[, c("period", "estimate",  :
+  row names were found from a short variable and have been discarded
+2: In data.frame(inst = inst[v], as.data.frame(g)[, c("period", "estimate",  :
+  row names were found from a short variable and have been discarded
+3: In data.frame(inst = inst[v], as.data.frame(g)[, c("period", "estimate",  :
+  row names were found from a short variable and have been discarded
+4: In data.frame(inst = inst[v], as.data.frame(g)[, c("period", "estimate",  :
+  row names were found from a short variable and have been discarded
+svyolr - Science 
+svyolr - Medicine 
+svyolr - Major companies 
+svyolr - Organized religion 
+done

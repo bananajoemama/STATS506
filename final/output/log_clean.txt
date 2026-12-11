@@ -1,0 +1,24 @@
+Share with any confidence item, by year x ballot:
+     1    2 3
+2014 0 1.00 1
+2016 0 1.00 1
+2018 0 1.00 1
+2021 0 1.00 1
+2022 0 1.00 1
+2024 0 0.99 1
+
+Item missingness among confidence-module respondents (%):
+  year consci conmedic conbus conclerg party college age female raceeth region
+1 2014    3.7      0.5    1.8      2.9   3.1     0.0 0.4    0.0     0.0      0
+2 2016    3.5      0.6    1.4      2.0   3.8     0.3 0.4    0.0     0.0      0
+3 2018    3.6      0.6    2.2      3.2   4.7     0.0 0.3    0.0     0.0      0
+4 2021    0.7      0.4    0.6      0.8   3.7     0.5 8.5    2.4     0.8      0
+5 2022    2.4      0.6    2.2      2.7   3.8     0.0 6.0    0.6     1.1      0
+6 2024    2.9      1.2    2.1      2.9   3.4     0.1 2.8    0.7     1.1      0
+  mode3
+1   0.3
+2   0.3
+3   0.3
+4   0.0
+5   0.0
+6   0.0

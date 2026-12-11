@@ -1,0 +1,107 @@
+---
+title: "Did COVID-19 Polarize Confidence in Science and Medicine? Evidence from the General Social Survey, 2014–2024"
+author: "Vasantha Eswar — STATS 506 Final Project"
+date: 2026-12-11
+date-format: "MMMM D, YYYY"
+format:
+  typst:
+    papersize: us-letter
+    margin:
+      x: 0.85in
+      y: 0.75in
+    fontsize: 10pt
+    columns: 1
+    fig-format: png
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+library(dplyr); library(knitr)
+r  <- readRDS("../output/results.rds")
+tb <- readRDS("../output/tables/tables.rds")
+dir.create("figs", showWarnings = FALSE)
+invisible(file.copy(list.files("../output/figures", "png$", full.names = TRUE), "figs", overwrite = TRUE))
+p1  <- function(x) sprintf("%.1f", 100 * abs(x))
+pp  <- function(x) sprintf("%.0f", 100 * x)
+gap <- function(v, i) r$main[[v]]$gap$estimate[i]
+dd  <- function(v, i) r$main[[v]]$did$estimate[i]
+pred <- function(v, pe, pa) { x <- r$main[[v]]$preds; x$estimate[x$period == pe & x$party == pa] }
+PRE <- "Pre (2014-18)"; ACU <- "Acute (2021-22)"; PST <- "Post (2024)"
+ns  <- sapply(r$main, `[[`, "n")
+sens <- function(res, v, i) res[[v]]$did$estimate[i]
+esc <- function(df) { df[] <- lapply(df, function(x) if (is.character(x)) gsub("*", "\\*", x, fixed = TRUE) else x); df }
+web <- function(i, p) { w <- r$web_check; w$estimate[w$inst == i & w$period == p] }
+```
+
+## Introduction
+
+Public trust in science and medicine was tested as never before during the COVID-19 pandemic. Masking, school closures and vaccine mandates were contested along party lines, and scientists and public-health officials became partisan figures. This project asks whether that politicization shows up in a long-running measure of institutional confidence. Specifically: **controlling for demographic and socioeconomic covariates, did the partisan gap in confidence in the scientific community and in medicine widen after the onset of COVID-19 (2021–2024) relative to a pre-pandemic baseline (2014–2018)? Did any widening persist or fade by 2024, and was it moderated by education?** A widening gap could reflect general partisan distrust of all institutions rather than anything about the pandemic. To separate the two, I benchmark science and medicine against two institutions that were not central to the pandemic response: major companies and organized religion.
+
+## Data
+
+I use the NORC General Social Survey (GSS) cumulative file (accessed through the `gssr` R package), waves 2014, 2016, 2018, 2021, 2022 and 2024. The GSS asks respondents whether they have "a great deal," "only some," or "hardly any" confidence in the people running a series of institutions; the module is asked on two of three split-ballot forms (B and C), so the analytic samples contain `r format(min(ns), big.mark=",")`–`r format(max(ns), big.mark=",")` respondents per institution. Tagged missing codes (e.g., *don't know*, *skipped on web*) were converted to `NA`. Item nonresponse on the confidence items was under 4%, and analyses are complete-case; the largest covariate gap is age (8.5% missing in 2021). Party identification (`partyid`) is coded Democrat (including leaners), Independent, or Republican (including leaners), dropping "other party." Waves are grouped into three periods: *pre-pandemic* (2014–18), *acute* (2021–22) and *post* (2024). Education is collapsed to bachelor's degree or higher vs. not, which keeps the three-way interaction estimable. Covariates are age (quadratic), sex, race/ethnicity (White, Black, Hispanic, other), census region, and interview mode (in-person, phone, web/multimode).
+
+## Methods
+
+All estimates account for the GSS's stratified, clustered design using `survey::svydesign(ids = ~vpsu, strata = ~vstrat, weights = ~wtssnrps, nest = TRUE)`. The nonresponse-adjusted weight `wtssnrps` is available in every wave. Strata were made wave-specific because stratum codes repeat across years. For each institution I fit a survey-weighted logistic regression (`svyglm`) for reporting "a great deal" of confidence, with a full **period × party × education** interaction plus covariates. Coefficients from a three-way interaction are hard to read, so I summarize each model with average marginal effects (`marginaleffects`). For each period I compute the *partisan gap*: the average difference in predicted probability between Republicans and Democrats, weighted over the sample. The quantity of interest is the **change in that gap** relative to 2014–18, a difference-in-differences on the probability scale, with design-based delta-method standard errors. As robustness checks I also fit survey-weighted proportional-odds models (`svyolr`) on the full three-category outcome, re-estimate without the mode control, re-estimate on in-person interviews only, use a strict party coding that treats leaners as Independents, and compare 2021–22 with 2024 among web respondents only.
+
+## Results
+
+```{r fig1, fig.width=7, fig.height=2.55, fig.cap="Model-based probability of reporting \"a great deal\" of confidence, by party and period (survey-weighted logit with covariates; 95% CIs)."}
+knitr::include_graphics("figs/fig1_predictions.png")
+```
+
+**Science and medicine polarized sharply during the pandemic.** Before the pandemic, Republicans were already `r p1(gap("consci",1))` percentage points (pp) less likely than Democrats to report a great deal of confidence in the scientific community. In 2021–22 that gap more than doubled to `r p1(gap("consci",2))` pp (change: `r p1(dd("consci",1))` pp, *p* < 0.001). The two parties moved in opposite directions (Figure 1): Democrats' predicted confidence rose from `r pp(pred("consci",PRE,"Democrat"))`% to `r pp(pred("consci",ACU,"Democrat"))`%, while Republicans' fell from `r pp(pred("consci",PRE,"Republican"))`% to `r pp(pred("consci",ACU,"Republican"))`%. Medicine shows the starker break: Republicans and Democrats were indistinguishable before 2020 (gap `r sprintf("%.1f", 100*gap("conmedic",1))` pp), but a `r p1(gap("conmedic",2))` pp gap opened in 2021–22 (*p* < 0.001).
+
+**The gaps had not closed by 2024.** Democrats' confidence in science fell back to roughly its pre-pandemic level by 2024, but Republicans' did not recover, so the science gap stayed `r p1(dd("consci",2))` pp wider than baseline. The medicine gap was `r p1(dd("conmedic",2))` pp wider than baseline, and confidence in medicine fell in both parties. Neither gap changed significantly between 2021–22 and 2024 (Table 1).
+
+**The benchmarks point mostly to something specific to the pandemic.** The partisan gap for organized religion was stable across all three periods. The gap for major companies (where Republicans traditionally express *more* confidence) did not change significantly during the acute period. By 2024, however, it had narrowed by `r p1(dd("conbus",2))` pp (*p* < 0.05), as Republican confidence in business also fell. So the acute-period polarization is confined to the pandemic-salient institutions, but part of the post-2024 pattern may reflect broader Republican disaffection with institutions.
+
+```{r tab1}
+t1 <- tb$tab1
+names(t1) <- c("Institution", "Gap 2014–18", "Gap 2021–22", "Gap 2024", "Δ 21–22 vs pre", "Δ 2024 vs pre", "Δ 2024 vs 21–22", "n")
+t1$n <- NULL
+kable(esc(t1), format = "pipe",
+      caption = "Republican minus Democrat gap in P(a great deal of confidence), percentage points [95% CI], and change in the gap (Δ). \\*p<.05, \\*\\*p<.01, \\*\\*\\*p<.001.")
+```
+
+**Education does not clearly moderate the change.** The widening is nearly identical for college graduates and non-graduates in the acute period. None of the four triple-difference contrasts for that period is significant (Appendix Table 3, Figure 2). The only nominally significant moderation is in 2024: the medicine gap widened more among college graduates (`r p1(r$main$conmedic$did_edu$estimate[6])` pp more, *p* = `r sprintf("%.2f", r$main$conmedic$did_edu$p.value[6])`). Given the number of contrasts tested, I treat this as suggestive.
+
+**Robustness.** The proportional-odds models agree with the logits. The period × party interaction terms are jointly significant for science (*p* = `r formatC(r$ord$wald_p[r$ord$inst=="Science"][1], format="e", digits=0)`) and medicine (*p* = `r formatC(r$ord$wald_p[r$ord$inst=="Medicine"][1], format="e", digits=0)`), marginal for companies (*p* = `r sprintf("%.2f", r$ord$wald_p[r$ord$inst=="Major companies"][1])`), and not significant for religion (*p* = `r sprintf("%.2f", r$ord$wald_p[r$ord$inst=="Organized religion"][1])`). Dropping the mode control or using strict party coding changes the estimates by at most a couple of points (Appendix Table 2; ordinal results in Table 4, web-only results in Table 5). Mode matters more for the *persistence* question. The GSS moved to web interviewing in 2021, and only in 2022 and 2024 were respondents interviewed both ways. Among in-person respondents alone, the acute-period widening holds for science (`r p1(sens(r$s_inper,"consci",1))` pp) and medicine (`r p1(sens(r$s_inper,"conmedic",1))` pp). But the 2024 changes shrink and are no longer significant. Among web respondents alone, the science gap is unchanged between 2021–22 and 2024 (`r p1(web("Science",ACU))` vs. `r p1(web("Science",PST))` pp), and the medicine gap grows. Respondents were not randomly assigned to mode in 2022–24, and the in-person subsample is small, so these checks do not settle whether the gap persisted. They show that the 2024 estimates are more fragile than the 2021–22 ones.
+
+## Conclusion
+
+The GSS shows a clear, statistically robust widening of the partisan gap in confidence in science (about `r sprintf("%.0f", 100*abs(dd("consci",1)))` pp) and medicine (about `r sprintf("%.0f", 100*abs(dd("conmedic",1)))` pp) during 2021–22, relative to 2014–18. No comparable change appears for organized religion or major companies over the same period, which supports a pandemic-specific explanation over a general rise in partisan institutional distrust. The polarization is similar for people with and without a college degree. By 2024 the gaps remained wider than before the pandemic in the main models, mainly because Republican confidence did not recover. That conclusion is more tentative: it is sensitive to interview mode, and it coincides with a smaller narrowing of the partisan gap for business. Limitations include the 2021 mode change, which cannot be fully separated from period effects; complete-case analysis; repeated cross-sections rather than panel data; and the coarse three-point confidence measure.
+
+**Code:** all analysis code is available at https://github.com/bananajoemama/STATS506.
+
+\newpage
+
+## Appendix
+
+```{r figA1, fig.width=6.5, fig.height=2.6, fig.cap="Change in the Republican–Democrat gap relative to 2014–18, by education (95% CIs)."}
+knitr::include_graphics("figs/figA1_education.png")
+```
+
+```{r tabA1}
+kable(esc(tb$tabA_sens), format = "pipe",
+      caption = "Change in Rep–Dem gap (pp) relative to 2014–18 under alternative specifications; SE in parentheses. In-person only: acute period = 2022.")
+```
+
+```{r tabA2}
+kable(esc(tb$tabA_edu), format = "pipe",
+      caption = "Change in Rep–Dem gap (pp) by education and the triple difference (BA+ minus No BA); SE in parentheses.")
+```
+
+```{r tabA3}
+kable(esc(tb$tabA_ord), format = "pipe",
+      caption = "Proportional-odds (svyolr) models: change in Rep–Dem cumulative log-odds gap relative to 2014–18 (SE), and joint Wald test of all period × party terms.")
+```
+
+```{r tabA4}
+kable(esc(tb$tabA_web), format = "pipe",
+      caption = "Web/multimode respondents only (2021–2024): Rep–Dem gap in P(great deal), pp (SE).")
+```
